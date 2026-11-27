@@ -134,6 +134,16 @@ else ifeq ($(platform),libnx)
   COMMONFLAGS += -march=armv8-a -mtune=cortex-a57 -mtp=soft -fPIC
   STATIC_LINKING = 1
   SOURCES += libretro-common/features/features_cpu.c
+else ifeq ($(platform),libounce)
+  OUTNAME := dosbox_pure_libretro_libounce.elf
+  export DEPSDIR = $(CURDIR)
+  include $(DEVKITPRO)/libounce/switch2_rules
+  COMMONFLAGS += -I$(LIBNX)/include/ -D__SWITCH__ -D__SWITCH2__ -DHAVE_LIBNX
+  COMMONFLAGS += -fomit-frame-pointer -ffast-math
+  SOURCES += libretro-common/features/features_cpu.c
+  LDFLAGS += -shared -Wl,-soname,$(OUTNAME:.elf=.nro)
+  LDLIBS  += $(LIBS)
+  STRIPCMD := $(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-strip
 else ifeq ($(platform),gcw0)
   # You must used the toolchain built on or around 2014-08-20
   OUTNAME := dosbox_pure_libretro.so
@@ -244,6 +254,10 @@ LDFLAGS += $(CPUFLAGS) -shared
 .PHONY: all clean
 all: $(OUTNAME)
 
+ifeq ($(platform),libounce)
+all: $(OUTNAME:.elf=.nro)
+endif
+
 $(info Building $(OUTNAME) with $(BUILD) configuration (obj files stored in build/$(BUILDDIR)) ...)
 SOURCES := $(wildcard $(SOURCES))
 $(if $(findstring ~,$(SOURCES)),$(error SOURCES contains a filename with a ~ character in it - Unable to continue))
@@ -256,6 +270,7 @@ $(foreach F,$(OBJS),$(eval $(F): $(subst ~,/,$(patsubst build/$(BUILDDIR)/%.o,%,
 clean:
 	$(info Removing all build files ...)
 	@$(if $(wildcard build/$(BUILDDIR)),$(if $(ISWIN),rmdir /S /Q,rm -rf) "build/$(BUILDDIR)" $(PIPETONULL))
+	rm -f $(OUTNAME) $(OUTNAME:.elf=.nro)
 
 $(OUTNAME) : $(OBJS)
 ifeq ($(STATIC_LINKING), 1)
